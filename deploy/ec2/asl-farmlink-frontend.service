@@ -1,0 +1,23 @@
+[Unit]
+Description=ASL FarmLink Next.js Frontend
+After=network-online.target asl-farmlink-backend.service
+Wants=network-online.target
+
+[Service]
+Type=exec
+User=asl-farmlink
+Group=asl-farmlink
+WorkingDirectory=/opt/asl-farmlink/current/frontend
+Environment=NODE_ENV=production
+Environment=PORT=3000
+Environment=HOSTNAME=127.0.0.1
+Environment=NEXT_PUBLIC_API_URL=
+ExecStart=/usr/bin/npm run start -- -H 127.0.0.1 -p 3000
+Restart=always
+RestartSec=3
+TimeoutStopSec=15
+NoNewPrivileges=true
+PrivateTmp=true
+
+[Install]
+WantedBy=multi-user.target
