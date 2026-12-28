@@ -3,7 +3,8 @@
 import * as React from "react";
 import { useRouter, useSearchParams } from "next/navigation";
 import { zodResolver } from "@hookform/resolvers/zod";
-import { KeyRound, Loader2 } from "lucide-react";
+import { Check, Copy, KeyRound, Loader2 } from "lucide-react";
+import QRCode from "qrcode";
 import { useForm } from "react-hook-form";
 import type { z } from "zod";
 
@@ -39,6 +40,31 @@ function MFASetupInner() {
   });
 
   const [isStarting, setIsStarting] = React.useState(false);
+  const [copiedSecret, setCopiedSecret] = React.useState(false);
+  const qrCanvasRef = React.useRef<HTMLCanvasElement | null>(null);
+
+  React.useEffect(() => {
+    if (!setupData?.provisioning_uri || !qrCanvasRef.current) return;
+    QRCode.toCanvas(qrCanvasRef.current, setupData.provisioning_uri, {
+      width: 184,
+      margin: 2,
+      errorCorrectionLevel: "M",
+      color: { dark: "#0f172a", light: "#ffffff" },
+    }).catch(() => {
+      setError("Could not render QR code. Please use the manual key below.");
+    });
+  }, [setupData]);
+
+  const handleCopySecret = async () => {
+    if (!setupData?.secret) return;
+    try {
+      await navigator.clipboard.writeText(setupData.secret);
+      setCopiedSecret(true);
+      setTimeout(() => setCopiedSecret(false), 2000);
+    } catch {
+      setError("Could not copy key automatically. Please select and copy it manually.");
+    }
+  };
 
   const handleStartSetup = async () => {
     setError(null);
@@ -106,14 +132,49 @@ function MFASetupInner() {
         </Button>
       ) : (
         <form onSubmit={form.handleSubmit(handleActivate)} className="space-y-4" noValidate>
-          <div className="space-y-2 rounded-md border bg-muted/40 p-3 text-xs">
-            <p className="font-semibold text-foreground">
-              Add this key to your Authenticator App (Google Authenticator / Authy):
+          <div className="space-y-3 rounded-lg border bg-muted/40 p-3.5 text-xs">
+            <p className="text-center font-semibold text-foreground">
+              Scan with Google Authenticator or Authy
             </p>
-            <p className="break-all font-mono text-primary">{setupData.secret}</p>
-            <p className="break-all text-[11px] text-muted-foreground">
-              URI: {setupData.provisioning_uri}
-            </p>
+            <div className="flex justify-center">
+              <div className="rounded-md border bg-background p-2 shadow-sm">
+                <canvas
+                  ref={qrCanvasRef}
+                  aria-label="Two-factor authentication QR code"
+                  className="block h-[184px] w-[184px]"
+                />
+              </div>
+            </div>
+            <div className="space-y-1 border-t pt-2.5">
+              <p className="text-[11px] text-muted-foreground">
+                Can&apos;t scan? Enter this key manually:
+              </p>
+              <div className="flex items-center gap-2 rounded-md border bg-background px-2.5 py-1.5">
+                <code className="min-w-0 flex-1 break-all font-mono text-[11px] text-primary">
+                  {setupData.secret}
+                </code>
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="sm"
+                  className="h-7 shrink-0 px-2 text-xs"
+                  onClick={handleCopySecret}
+                  aria-label="Copy setup key"
+                >
+                  {copiedSecret ? (
+                    <>
+                      <Check className="h-3.5 w-3.5" />
+                      Copied
+                    </>
+                  ) : (
+                    <>
+                      <Copy className="h-3.5 w-3.5" />
+                      Copy
+                    </>
+                  )}
+                </Button>
+              </div>
+            </div>
           </div>
 
           <div className="space-y-1.5">
@@ -152,7 +213,7 @@ function MFASetupInner() {
 export default function MFASetupPage() {
   return (
     <AuthShell
-      title="Set Up Two-Factor Authentication"
+      title="Two-Factor Setup"
       description="Mandatory for Super Admin and policy-enforced staff accounts."
       badge={<StatusBadge variant="warning">MFA Enrollment</StatusBadge>}
     >
